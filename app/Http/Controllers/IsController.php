@@ -6,94 +6,69 @@ use App\Models\Is;
 use App\Models\Musteri;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use App\Http\Requests\StoreIsRequest;
+use App\Http\Requests\UpdateIsRequest;
+use App\Services\IsService;
 
 class IsController extends Controller
 {
+    protected $isService;
+
+    public function __construct(IsService $isService)
+    {
+        $this->isService = $isService;
+    }
     public function index(Request $request)
     {
-        $query = Is::query()->with(['musteri', 'user']);
+        $isler = $this->isService->getPaginatedIsler($request->input('arama'));
 
-        if ($request->filled('arama')) 
-        {
-            $arama = $request->input('arama');
-            $query->where('is_no', 'like', "%{$arama}%")
-                  ->orWhere('musteri_referans_no', 'like', "%{$arama}%")
-                  ->orWhere('sistem_id_no', 'like', "%{$arama}%")
-                  ->orWhereHas('musteri', function ($q) use ($arama) {
-                      $q->where('ad', 'like', "%{$arama}%");
-                  });
-        }
-    
-        $isler = $query->orderByDesc('created_at')->get();
-    
         return view('isler.index', compact('isler'));
     }
 
     public function create()
     {
-        $sonIs = \App\Models\Is::where('is_no', 'like', 'UTR-%')
-        ->orderByDesc('id')
-        ->first();
+        $yeniIsNo = $this->isService->generateNextIsNo();
+        $musteriler = $this->isService->getAllMusteriler();
 
-        if($sonIs && preg_match('/UTR-(\\d+)/', $sonIs->is_no, $matches)) 
-            $yeniNumara = intval($matches[1]) + 1;
-        else 
-            $yeniNumara = 100;
-
-        $yeniIsNo = 'UTR-' . str_pad($yeniNumara, 2, '0', STR_PAD_LEFT);
-
-        $musteriler = Musteri::all();
         return view('isler.create', compact('musteriler', 'yeniIsNo'));
     }
 
-    public function store(Request $request)
+    public function store(StoreIsRequest $request)
     {
-        $request->validate([
-            'is_no' => 'required|unique:isler,is_no',
-            'musteri_id' => 'required|exists:musteriler,id',
-            'musteri_referans_no' => 'nullable',
-            'sistem_id_no' => 'nullable',
-        ]);
+        try {
+            $this->isService->createIs($request->validated());
 
-        Is::create([
-            'is_no' => $request->is_no,
-            'musteri_id' => $request->musteri_id,
-            'musteri_referans_no' => $request->musteri_referans_no,
-            'sistem_id_no' => $request->sistem_id_no,
-            'user_id' => Auth::id(),
-            'kayit_tarihi' => now(),
-        ]);
-
-        return redirect()->route('isler.index')->with('success', 'İş başarıyla eklendi!');
+            return redirect()->route('isler.index')->with('success', 'İş başarıyla eklendi!');
+        } catch (\Exception $e) {
+            return redirect()->back()->withInput()->with('error', 'İş eklenirken bir hata oluştu: ' . $e->getMessage());
+        }
     }
 
     public function edit(Is $is)
     {
-        $musteriler = Musteri::all();
+        $musteriler = $this->isService->getAllMusteriler();
         return view('isler.edit', compact('is', 'musteriler'));
     }
 
-    public function update(Request $request, Is $is)
+    public function update(UpdateIsRequest $request, Is $is)
     {
-        $request->validate([
-            'is_no' => 'required|unique:isler,is_no,'.$is->id,
-            'musteri_id' => 'required|exists:musteriler,id',
-            'musteri_referans_no' => 'nullable',
-        ]);
+        try {
+            $this->isService->updateIs($is, $request->validated());
 
-        $is->update([
-            'is_no' => $request->is_no,
-            'musteri_id' => $request->musteri_id,
-            'musteri_referans_no' => $request->musteri_referans_no,
-        ]);
-
-        return redirect()->route('isler.index')->with('success', 'İş başarıyla güncellendi!');
+            return redirect()->route('isler.index')->with('success', 'İş başarıyla güncellendi!');
+        } catch (\Exception $e) {
+            return redirect()->back()->withInput()->with('error', 'İş güncellenirken bir hata oluştu: ' . $e->getMessage());
+        }
     }
 
     public function destroy(Is $is)
     {
-        $is->delete();
+        try {
+            $this->isService->deleteIs($is);
 
-        return redirect()->route('isler.index')->with('success', 'İş başarıyla silindi!');
+            return redirect()->route('isler.index')->with('success', 'İş başarıyla silindi!');
+        } catch (\Exception $e) {
+            return redirect()->back()->with('error', 'İş silinirken bir hata oluştu: ' . $e->getMessage());
+        }
     }
 }

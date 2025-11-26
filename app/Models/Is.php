@@ -9,7 +9,7 @@ class Is extends Model
 {
     use HasFactory;
 
-    protected $table = 'isler'; // <<< BU SATIRI EKLEMEK GEREKİYOR!
+    protected $table = 'isler';
 
     protected $fillable = [
         'is_no',
@@ -39,9 +39,24 @@ class Is extends Model
     {
         return $this->hasMany(TeknikData::class, 'is_id');
     }
-    
+
     public function files()
     {
         return $this->hasMany(File::class, 'is_id');
+    }
+
+    /**
+     * Scope for searching work orders
+     */
+    public function scopeSearch($query, $search)
+    {
+        return $query->where(function ($q) use ($search) {
+            $q->where('is_no', 'like', "%{$search}%")
+              ->orWhere('musteri_referans_no', 'like', "%{$search}%")
+              ->orWhere('sistem_id_no', 'like', "%{$search}%")
+              ->orWhereHas('musteri', function ($subQuery) use ($search) {
+                  $subQuery->where('ad', 'like', "%{$search}%");
+              });
+        });
     }
 }

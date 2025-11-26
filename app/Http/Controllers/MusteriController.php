@@ -4,12 +4,14 @@ namespace App\Http\Controllers;
 
 use App\Models\Musteri;
 use Illuminate\Http\Request;
+use App\Http\Requests\StoreMusteriRequest;
+use App\Http\Requests\UpdateMusteriRequest;
 
 class MusteriController extends Controller
 {
     public function index()
     {
-        $musteriler = Musteri::latest()->get();
+        $musteriler = Musteri::latest()->paginate(15);
         return view('musteriler.index', compact('musteriler'));
     }
 
@@ -18,66 +20,55 @@ class MusteriController extends Controller
         return view('musteriler.create');
     }
 
-    public function store(Request $request)
-{
-    $request->validate([
-        'ad' => 'required|string|max:255',
-        'musteri_unvan' => 'nullable|string|max:255',
-        'tipi' => 'nullable|string|max:255',
-        'adres' => 'nullable|string',
-        'ilgili_kisi' => 'nullable|string|max:255',
-        'ilgili_kisi_email' => 'nullable|email|max:255',
-    ]);
+    public function store(StoreMusteriRequest $request)
+    {
+        try {
+            Musteri::create($request->only([
+                'ad',
+                'musteri_unvan',
+                'tipi',
+                'adres',
+                'ilgili_kisi',
+                'ilgili_kisi_email'
+            ]));
 
-    Musteri::create($request->only([
-        'ad', 
-        'musteri_unvan', 
-        'tipi', 
-        'adres', 
-        'ilgili_kisi', 
-        'ilgili_kisi_email'
-    ]));
-
-    return redirect()->route('musteriler.index')->with('success', 'Müşteri başarıyla eklendi!');
+            return redirect()->route('musteriler.index')->with('success', 'Müşteri başarıyla eklendi!');
+        } catch (\Exception $e) {
+            return redirect()->back()->withInput()->with('error', 'Müşteri eklenirken bir hata oluştu: ' . $e->getMessage());
+        }
     }
 
-    public function edit($id, Musteri $musteri)
+    public function edit(Musteri $musteri)
     {
-        $musteri = Musteri::where('id', '=', $id)->first();
         return view('musteriler.edit', compact('musteri'));
     }
 
-    public function update($id, Request $request, Musteri $musteri)
+    public function update(UpdateMusteriRequest $request, Musteri $musteri)
     {
+        try {
+            $musteri->update($request->only([
+                'ad',
+                'musteri_unvan',
+                'tipi',
+                'adres',
+                'ilgili_kisi',
+                'ilgili_kisi_email'
+            ]));
 
-        $musteri = Musteri::where('id', '=', $id)->first();
-
-        $request->validate([
-            'ad' => 'required|string|max:255',
-            'musteri_unvan' => 'nullable|string|max:255',
-            'tipi' => 'nullable|string|max:255',
-            'adres' => 'nullable|string',
-            'ilgili_kisi' => 'nullable|string|max:255',
-            'ilgili_kisi_email' => 'nullable|email|max:255',
-        ]);
-
-        $musteri->update($request->only([
-            'ad', 
-            'musteri_unvan', 
-            'tipi', 
-            'adres', 
-            'ilgili_kisi', 
-            'ilgili_kisi_email'
-        ]));
-
-        return redirect()->route('musteriler.index')->with('success', 'Müşteri başarıyla güncellendi!');
+            return redirect()->route('musteriler.index')->with('success', 'Müşteri başarıyla güncellendi!');
+        } catch (\Exception $e) {
+            return redirect()->back()->withInput()->with('error', 'Müşteri güncellenirken bir hata oluştu: ' . $e->getMessage());
+        }
     }
 
-    public function destroy($id, Musteri $musteri)
+    public function destroy(Musteri $musteri)
     {
-        $musteri = Musteri::where('id', '=', $id)->first();
-        $musteri->delete();
+        try {
+            $musteri->delete();
 
-        return redirect()->route('musteriler.index')->with('success', 'Müşteri başarıyla silindi!');
+            return redirect()->route('musteriler.index')->with('success', 'Müşteri başarıyla silindi!');
+        } catch (\Exception $e) {
+            return redirect()->back()->with('error', 'Müşteri silinirken bir hata oluştu: ' . $e->getMessage());
+        }
     }
 }

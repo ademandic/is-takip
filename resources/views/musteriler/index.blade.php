@@ -63,5 +63,9 @@
             </table>
         </div>
 
+        <div class="mt-6">
+            {{ $musteriler->links() }}
+        </div>
+
     </div>
 </x-app-layout>
